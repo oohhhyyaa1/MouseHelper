@@ -13,6 +13,34 @@ Two programs, built from one project:
 
 Profiles are switched by hand (side buttons or tray menu). There is no game detection.
 
+![MouseHelper settings: a game profile](docs/screenshots/profile-full.png)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/mouse.png" alt="Your mouse page"></td>
+    <td><img src="docs/screenshots/general.png" alt="General page"></td>
+  </tr>
+</table>
+
+## Download
+
+Get the latest zip from [Releases](https://github.com/oohhhyyaa1/MouseHelper/releases/latest),
+extract it anywhere and run `mousehelper.exe`. Keep `mousehelper-settings.exe` in the same
+folder. The exes are unsigned, so SmartScreen may warn on first run (More info, Run anyway).
+
+## Releasing a new version
+
+Bump `version` in `Cargo.toml`, commit, then push a tag:
+
+```
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+GitHub Actions (`.github/workflows/release.yml`) runs the tests, builds both exes and
+publishes the zip as a release. Running the workflow by hand from the Actions tab builds
+without releasing.
+
 ## Build (on your Windows PC)
 
 1. Install Rust from https://rustup.rs (it will ask for the Visual Studio C++ Build Tools, say yes).

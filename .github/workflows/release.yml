@@ -1,0 +1,66 @@
+name: Release
+
+# Push a tag like v0.2.0 to build both exes and publish them as a GitHub release.
+# Run it by hand (Actions tab -> Release -> Run workflow) to build without releasing;
+# the zip is then kept as a workflow artifact.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --lib --locked
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "dev-$($env:GITHUB_SHA.Substring(0,7))" }
+          $zip = "MouseHelper-$version-windows-x64.zip"
+          New-Item -ItemType Directory -Force dist/MouseHelper | Out-Null
+          Copy-Item target/release/mousehelper.exe, target/release/mousehelper-settings.exe, README.md dist/MouseHelper/
+          Compress-Archive -Path dist/MouseHelper -DestinationPath "dist/$zip" -Force
+          $hash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash.ToLower()
+          "ZIP=$zip" >> $env:GITHUB_ENV
+          "HASH=$hash" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ZIP }}
+          path: dist/${{ env.ZIP }}
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "dist/$env:ZIP" --clobber
+          } else {
+            $notes = @"
+          Windows 10/11 x64. Download the zip, extract it anywhere and run ``mousehelper.exe``. Keep ``mousehelper-settings.exe`` in the same folder.
+
+          The exes are unsigned, so Windows SmartScreen may warn on first run (More info -> Run anyway).
+
+          SHA-256 (zip): ``$env:HASH``
+          "@
+            gh release create $tag "dist/$env:ZIP" --title "MouseHelper $tag" --notes $notes --generate-notes
+          }
